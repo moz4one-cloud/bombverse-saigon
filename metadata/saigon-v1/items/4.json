@@ -1,0 +1,23 @@
+{
+  "name": "Relic Crest (Saigon test)",
+  "description": "Provisional BOMBVERSE item metadata for Saigon integration tests only. Not final NFT artwork or a production offer.",
+  "image": "https://moz4one-cloud.github.io/bombverse-saigon/metadata/saigon-v1/test-label.svg",
+  "attributes": [
+    {
+      "trait_type": "Network",
+      "value": "Saigon testnet"
+    },
+    {
+      "trait_type": "Type ID",
+      "value": 4
+    },
+    {
+      "trait_type": "Collection",
+      "value": "Item"
+    },
+    {
+      "trait_type": "Artwork",
+      "value": "Test label"
+    }
+  ]
+}
