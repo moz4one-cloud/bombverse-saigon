@@ -1,0 +1,19 @@
+name: Saigon approved mint safety tests
+on:
+  push:
+    branches: [main]
+    paths: ['mint-saigon-v1/**','.github/workflows/mint-safety.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: refs/heads/main
+      - run: node --check mint-saigon-v1/core.js && node mint-saigon-v1/test.cjs
+      - run: node mint-saigon-v1/live.cjs
