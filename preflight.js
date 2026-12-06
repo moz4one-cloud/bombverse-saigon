@@ -1,0 +1,42 @@
+"use strict";
+// BOMBVERSE public Saigon preflight. No transaction or signing methods.
+const EXPECTED_CHAIN=202601n;
+const ADDRESS=/^0x[0-9a-fA-F]{40}$/;
+const quantity=v=>{if(typeof v!=="string"||!/^0x[0-9a-fA-F]+$/.test(v))throw Error("Invalid wallet response");return BigInt(v)};
+function ron(wei){const a=wei/10n**18n,b=(wei%10n**18n).toString().padStart(18,"0").replace(/0+$/,"");return a.toString()+(b?"."+b:"")}
+async function checkWallet(p,request=true){
+ if(!p||typeof p.request!=="function")throw Error("Open this HTTPS page inside Ronin Wallet's dApps browser.");
+ const method=request?"eth_requestAccounts":"eth_accounts";
+ const accounts=await p.request({method});
+ if(!Array.isArray(accounts)||!ADDRESS.test(accounts[0]||""))throw Error("No authorized wallet account.");
+ const address=accounts[0].toLowerCase();
+ const chain=quantity(await p.request({method:"eth_chainId"}));
+ if(chain!==EXPECTED_CHAIN)throw Error("Wrong network: "+chain.toString()+". Select Saigon Testnet (202601). No transactions enabled.");
+ const balance=quantity(await p.request({method:"eth_getBalance",params:[address,"latest"]}));
+ const chain2=quantity(await p.request({method:"eth_chainId"}));
+ const accounts2=await p.request({method:"eth_accounts"});
+ if(chain2!==EXPECTED_CHAIN||!Array.isArray(accounts2)||String(accounts2[0]).toLowerCase()!==address)throw Error("Wallet or network changed. Reconnect.");
+ return {address,chain:chain.toString(),balance:ron(balance)};
+}
+if(typeof module==="object"&&module.exports)module.exports={checkWallet,ron};
+if(typeof document!=="undefined"){
+ const by=id=>document.getElementById(id);let generation=0,provider=null;
+ const clear=message=>{generation++;by("status").textContent=message;by("address").textContent="—";by("network").textContent="—";by("balance").textContent="—"};
+ const invalidate=()=>clear("Wallet or network changed. Connect again.");
+ by("connect").addEventListener("click",async()=>{
+  clear("Checking wallet…");const started=generation;by("connect").disabled=true;
+  try{
+   if(location.protocol!=="https:")throw Error("HTTPS required.");
+   const p=window.ronin?.provider;
+   if(provider!==p&&p&&typeof p.on==="function"){
+    p.on("accountsChanged",invalidate);p.on("chainChanged",invalidate);p.on("disconnect",invalidate);
+   }
+   provider=p;
+   const result=await checkWallet(p);
+   if(started!==generation)return;
+   by("address").textContent=result.address;by("network").textContent="Saigon · "+result.chain;by("balance").textContent=result.balance+" test RON";
+   by("status").textContent="Saigon wallet verified. No signing or deployment enabled.";
+  }catch(e){if(started===generation)clear(e instanceof Error?e.message:String(e?.message||"Wallet request failed."))}
+  finally{by("connect").disabled=false}
+ });
+}
