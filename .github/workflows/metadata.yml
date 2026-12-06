@@ -1,0 +1,55 @@
+name: Verify provisional Saigon NFT metadata
+on:
+  push:
+    branches: [main]
+    paths: ['metadata/saigon-v1/**','.github/workflows/metadata.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: refs/heads/main
+      - name: Check 19 canonical test records and HTTPS files
+        run: |
+          python3 - <<'PY'
+          import json, time, urllib.request, pathlib, xml.etree.ElementTree as ET
+          root=pathlib.Path("metadata/saigon-v1")
+          url="https://moz4one-cloud.github.io/bombverse-saigon/metadata/saigon-v1/"
+          groups={"characters":["BOLT","ASTRA","EMBER","GLITCH","GRANITE","VOLT","MOSS","FROST","RIVET","ORACLE","SCOUT","RADAR","LAB GUARDIAN","PHANTOM KING","RONKE"],"items":["Blast Badge","Miner Helmet","Crystal Emblem","Relic Crest"]}
+          image=(root/"test-label.svg").read_bytes()
+          ET.fromstring(image)
+          assert b"TEST ONLY" in image and b"NOT FINAL NFT ART" in image
+          files={"test-label.svg":image}
+          for group,names in groups.items():
+              assert len(list((root/group).glob("*.json")))==len(names)
+              for i,name in enumerate(names,1):
+                  p=f"{group}/{i}.json"
+                  data=(root/p).read_bytes()
+                  j=json.loads(data)
+                  assert j["name"]==name+" (Saigon test)"
+                  assert j["image"]==url+"test-label.svg"
+                  assert "Not final NFT artwork" in j["description"]
+                  a={x["trait_type"]:x["value"] for x in j["attributes"]}
+                  assert a=={"Network":"Saigon testnet","Type ID":i,"Collection":"Character" if group=="characters" else "Item","Artwork":"Test label"}
+                  files[p]=data
+          print("LOCAL_METADATA_OK 19 records; 15 characters + 4 items",flush=True)
+          for attempt in range(10):
+              try:
+                  for path,expected in files.items():
+                      req=urllib.request.Request(url+path,headers={"User-Agent":"BOMBVERSE-metadata-verifier/1","Cache-Control":"no-cache"})
+                      with urllib.request.urlopen(req,timeout=10) as r:
+                          assert r.status==200 and r.geturl()==url+path
+                          assert r.read()==expected, path+" differs from source"
+                  print("LIVE_METADATA_OK 19 JSON + 1 SVG; exact HTTPS bytes match",flush=True)
+                  break
+              except Exception as e:
+                  print("HTTPS validation attempt",attempt+1,type(e).__name__,str(e),flush=True)
+                  if attempt==9: raise
+                  time.sleep(10)
+          PY
