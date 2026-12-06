@@ -3,7 +3,7 @@ const assert=require("node:assert/strict"), B=require("./core.js");
 if(!globalThis.crypto)globalThis.crypto=require("node:crypto").webcrypto;
 const rpc="https://saigon-testnet.roninchain.com/rpc";
 const methods=new Set(["eth_chainId","eth_blockNumber","eth_getCode","eth_call","eth_estimateGas","eth_getGasPrice","eth_gasPrice","eth_getBalance"]);
-const p={request:async({method,params=[]})=>{if(method==="eth_accounts"||method==="eth_requestAccounts")return [B.OWNER];assert.ok(methods.has(method),"Forbidden method "+method);const r=await fetch(rpc,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})});if(!r.ok)throw Error("HTTP "+r.status);const b=await r.json();if(b.error)throw Error(JSON.stringify(b.error));return b.result}};
+const p={request:async({method,params=[]})=>{if(method==="eth_accounts"||method==="eth_requestAccounts")return [B.OWNER];assert.ok(methods.has(method),"Forbidden method "+method);for(let attempt=0;attempt<4;attempt++){const r=await fetch(rpc,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})});if(!r.ok)throw Error("HTTP "+r.status);const b=await r.json();if(b.error){if(b.error.code===-32001&&/block not found/i.test(b.error.message||"")&&attempt<3){console.log("RPC_BLOCK_RETRY",method,attempt+1);await new Promise(resolve=>setTimeout(resolve,1000*2**attempt));continue;}throw Error(JSON.stringify(b.error));}return b.result}throw Error("Read-only RPC retry exhausted")}};
 const s={getItem:()=>null};
 (async()=>{
  const state=await B.state(p);console.log("LIVE_SNAPSHOT",JSON.stringify(state));
