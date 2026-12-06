@@ -18,13 +18,20 @@ async function checkWallet(p,request=true){
  if(chain2!==EXPECTED_CHAIN||!Array.isArray(accounts2)||String(accounts2[0]).toLowerCase()!==address)throw Error("Wallet or network changed. Reconnect.");
  return {address,chain:chain.toString(),balance:ron(balance)};
 }
-if(typeof module==="object"&&module.exports)module.exports={checkWallet,ron};
+async function requestSaigonSwitch(p){
+ if(!p||typeof p.request!=="function")throw Error("Open this HTTPS page inside Ronin Wallet's dApps browser.");
+ if(quantity(await p.request({method:"eth_chainId"}))!==EXPECTED_CHAIN){
+  await p.request({method:"wallet_switchEthereumChain",params:[{chainId:"0x31769"}]});
+ }
+ if(quantity(await p.request({method:"eth_chainId"}))!==EXPECTED_CHAIN)throw Error("Saigon network not active.");
+}
+if(typeof module==="object"&&module.exports)module.exports={checkWallet,ron,requestSaigonSwitch};
 if(typeof document!=="undefined"){
  const by=id=>document.getElementById(id);let generation=0,provider=null;
  const clear=message=>{generation++;by("status").textContent=message;by("address").textContent="—";by("network").textContent="—";by("balance").textContent="—"};
  const invalidate=()=>clear("Wallet or network changed. Connect again.");
  by("connect").addEventListener("click",async()=>{
-  clear("Checking wallet…");const started=generation;by("connect").disabled=true;
+  clear("Checking wallet…");const started=generation;by("connect").disabled=true;if(by("switch"))by("switch").disabled=true;
   try{
    if(location.protocol!=="https:")throw Error("HTTPS required.");
    const p=window.ronin?.provider;
@@ -37,6 +44,15 @@ if(typeof document!=="undefined"){
    by("address").textContent=result.address;by("network").textContent="Saigon · "+result.chain;by("balance").textContent=result.balance+" test RON";
    by("status").textContent="Saigon wallet verified. No signing or deployment enabled.";
   }catch(e){if(started===generation)clear(e instanceof Error?e.message:String(e?.message||"Wallet request failed."))}
-  finally{by("connect").disabled=false}
+  finally{by("connect").disabled=false;if(by("switch"))by("switch").disabled=false}
+ });
+ if(by("switch"))by("switch").addEventListener("click",async()=>{
+  by("switch").disabled=true;by("connect").disabled=true;clear("Requesting Saigon network switch…");
+  try{
+   if(location.protocol!=="https:")throw Error("HTTPS required.");
+   await requestSaigonSwitch(window.ronin?.provider);
+   clear("Saigon selected. Tap Connect & verify Saigon to check your wallet and balance.");
+  }catch(e){clear(Number(e?.code)===4001?"Network switch cancelled. No transaction submitted.":"Automatic network switch unavailable. In Ronin Wallet, open Settings > Active Networks > Saigon Testnet, then reload and connect. No transaction submitted.")}
+  finally{by("switch").disabled=false;by("connect").disabled=false}
  });
 }
