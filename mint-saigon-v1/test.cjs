@@ -45,7 +45,7 @@ return{rs,get sends(){return sends},request:async({method,params})=>{
   await B.send(p,r,s,fetcher);
   await assert.rejects(B.send(p,r,s,fetcher),/Unresolved/);
   await B.verify(p,s,h);
-  if(a==="open")await assert.rejects(B.prepare(p,k==="ronke"?"badge":"ronke","open",s,fetcher),/does not permit/);
+  if(a==="open")await assert.rejects(B.prepare(p,k==="ronke"?"badge":"ronke","open",storage(),fetcher),/does not permit/);
  }}
  assert.equal(p.sends,6);const result=await B.state(p);assert.equal(result.ronke.owned,1);assert.equal(result.badge.owned,1);assert.equal(result.ronke.open,false);assert.equal(result.badge.open,false);
  const unknown=fake({error:Error("transport")}),u=storage(),ur=await B.prepare(unknown,"ronke","open",u,fetcher);await assert.rejects(B.send(unknown,ur,u,fetcher),/Uncertain/);assert.ok(B.journal(u).pending);await assert.rejects(B.send(unknown,ur,u,fetcher),/Unresolved/);
