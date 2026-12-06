@@ -16,4 +16,5 @@ jobs:
           persist-credentials: false
           ref: refs/heads/main
       - run: node --check mint-saigon-v1/core.js && node mint-saigon-v1/test.cjs
+      - run: node mint-saigon-v1/hold.test.cjs
       - run: node mint-saigon-v1/live.cjs
